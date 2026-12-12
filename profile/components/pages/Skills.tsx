@@ -1,115 +1,148 @@
-import { X } from 'lucide-react'
-import { Rating, StickerStar } from '@smastrom/react-rating'
-import '@smastrom/react-rating/style.css'
-import { useEffect, useState } from 'react'
-export const Skills = ({
-  visible,
-  onClose
-}: {
-  visible?: boolean
-  onClose: () => void
-}) => {
+import { useMemo, useState } from 'react'
+import { Search, X } from 'lucide-react'
+import { stagger } from '../ui'
+
+export const Skills = () => {
   const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
 
-  const filtered = skills.filter((skill) => {
-    // Search using regex
-    if (!search) return true
-    const regex = new RegExp(search, 'i')
-    return (
-      skill.title.match(regex) ||
-      skill.category.match(regex) ||
-      skill.competencyRating.toString().match(regex)
+  const groups = useMemo(() => {
+    const matches = skills.filter(
+      (s) =>
+        !query ||
+        s.title.toLowerCase().includes(query) ||
+        s.category.toLowerCase().includes(query) ||
+        String(s.competencyRating) === query
     )
-  })
-
-  const dataByCategory = filtered.reduce(
-    (acc, skill) => {
-      const category = skill.category
-      if (!acc[category]) {
-        acc[category] = []
-      }
-      acc[category].push(skill)
-      return acc
-    },
-    {} as Record<string, typeof skills>
-  )
-
-  useEffect(() => {
-    if (visible) {
-      setSearch('')
+    const byCategory = new Map<string, Skill[]>()
+    for (const skill of matches) {
+      const list = byCategory.get(skill.category) ?? []
+      list.push(skill)
+      byCategory.set(skill.category, list)
     }
-  }, [visible])
+    for (const list of byCategory.values()) {
+      list.sort((a, b) => b.competencyRating - a.competencyRating)
+    }
+    return [...byCategory.entries()]
+  }, [query])
 
   return (
-    <div
-      data-active={visible}
-      className="relative hidden h-full select-none flex-col items-center overflow-hidden bg-black text-white transition-all data-[active=true]:flex"
-    >
-      <div className="flex w-full gap-2 p-4">
-        <button
-          className=" z-10 rounded bg-black p-2 focus:outline-none focus:ring-2 focus:ring-purple-700"
-          onClick={() => onClose()}
-          aria-label="Close menu"
+    <div className="pb-6">
+      <div className="sticky top-0 z-10 bg-zinc-950/80 px-5 py-3 backdrop-blur-xl">
+        <label className="group relative block">
+          <span className="sr-only">Search skills</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500 transition-colors group-focus-within:text-accent" />
+          <input
+            type="search"
+            placeholder="Search a skill, category or rating"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-xl bg-white/[0.06] py-2.5 pl-9 pr-9 text-sm text-zinc-100 ring-1 ring-inset ring-white/10 transition duration-200 ease-out placeholder:text-zinc-500 hover:ring-white/20 focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-accent [&::-webkit-search-cancel-button]:hidden"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 animate-fade-in place-items-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </label>
+      </div>
+
+      {groups.map(([category, list], gi) => (
+        <section
+          key={category}
+          className="animate-fade-up px-5 pt-4"
+          style={stagger(gi, 50, 120)}
         >
-          <X className="size-10 text-white" />
-        </button>
-        <input
-          type="text"
-          placeholder="Search"
-          className="w-full rounded bg-gray-800 p-2 text-sm text-gray-300 focus:outline-none focus:ring-2 focus:ring-purple-700"
-          onChange={(e) => {
-            setSearch(e.target.value)
-          }}
-          value={search}
-        ></input>
-      </div>
-      <div className="mt-2 w-full overflow-y-scroll pl-6">
-        {Object.entries(dataByCategory).map(([category, skills]) => (
-          <div
-            key={category}
-            className="space-y-2 border-b border-gray-700 pb-2 last:border-b-0"
-          >
-            <h2 className="mb-2 text-lg font-bold text-white">{category}</h2>
-            {skills.map((skill) => (
-              <div className=" pl-4" key={skill.title}>
-                <label>
-                  {skill.title}
-                  <div className="flex gap-2">
-                    <Rating
-                      style={{ maxWidth: 150 }}
-                      itemStyles={{
-                        itemShapes: StickerStar,
-                        activeFillColor: '#FFCC00',
-                        inactiveFillColor: '#faf2cd'
-                      }}
-                      value={skill.competencyRating}
-                      readOnly
-                    />
-                  </div>
-                </label>
-              </div>
+          <h3 className="flex items-baseline justify-between px-1 pb-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-zinc-500">
+            {category}
+            <span className="tabular-nums text-zinc-600">{list.length}</span>
+          </h3>
+          <ul className="overflow-hidden rounded-xl border border-white/[0.06] bg-white/[0.03]">
+            {list.map((skill, si) => (
+              <li
+                key={skill.title}
+                className="flex items-center justify-between gap-4 border-b border-white/[0.04] px-3 py-2 text-sm transition-colors duration-200 last:border-b-0 hover:bg-white/[0.04]"
+              >
+                <span className="truncate text-zinc-200">
+                  <Highlight text={skill.title} query={query} />
+                </span>
+                <Meter
+                  value={skill.competencyRating}
+                  delay={gi * 50 + si * 30 + 250}
+                />
+              </li>
             ))}
-          </div>
-        ))}
-        {!!search && !filtered.length && (
-          <div className="h-full">
-            <img src="/ascii.png" alt="Not found" className="mx-auto" />
-            <h2 className="mt-2 text-center font-mono text-lg  text-white">
-              Can you teach it to me?
-            </h2>
-          </div>
-        )}
-      </div>
+          </ul>
+        </section>
+      ))}
+
+      {groups.length === 0 && (
+        <div className="animate-fade-up px-5 pt-10 text-center">
+          <img
+            src="/ascii.png"
+            alt=""
+            className="mx-auto max-w-[220px] opacity-80"
+          />
+          <p className="mt-4 font-mono text-sm text-zinc-300">
+            Can you teach it to me?
+          </p>
+        </div>
+      )}
     </div>
   )
 }
 
-const skills: {
+/** Five segments that fill left to right, staggered with the list. */
+const Meter = ({ value, delay }: { value: number; delay: number }) => (
+  <span
+    role="img"
+    aria-label={`${value} out of 5`}
+    title={`${value} / 5`}
+    className="flex shrink-0 gap-1"
+  >
+    {Array.from({ length: 5 }, (_, i) => (
+      <span
+        key={i}
+        className="h-1.5 w-4 overflow-hidden rounded-full bg-white/10"
+      >
+        {i < value && (
+          <span
+            className="block size-full origin-left animate-fill-x rounded-full bg-gradient-to-r from-amber-300 to-amber-400"
+            style={{ animationDelay: `${delay + i * 40}ms` }}
+          />
+        )}
+      </span>
+    ))}
+  </span>
+)
+
+const Highlight = ({ text, query }: { text: string; query: string }) => {
+  const at = query ? text.toLowerCase().indexOf(query) : -1
+  if (at < 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark className="rounded-sm bg-accent/25 text-white">
+        {text.slice(at, at + query.length)}
+      </mark>
+      {text.slice(at + query.length)}
+    </>
+  )
+}
+
+type Skill = {
   category: string
   title: string
   likeRating?: number
   competencyRating: number
-}[] = [
+}
+
+const skills: Skill[] = [
   {
     category: 'Programming Languages',
     title: 'JavaScript/Typescript',

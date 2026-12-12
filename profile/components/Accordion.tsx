@@ -1,136 +1,62 @@
-import { useState, useRef, useEffect } from 'react'
-
-// Types
-type AccordionItemProps = {
-  title: string
-  children: React.ReactNode
-  iconSrc: string | (() => JSX.Element)
-  isOpen: boolean
-  onToggle: () => void
-  animateHeight?: boolean
-}
+import { ReactNode, useId, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { IconTile } from './ui'
 
 type AccordionProps = {
-  items: {
-    id: string
-    iconSrc: string | (() => JSX.Element)
-    title: string
-    content: React.ReactNode
-  }[]
+  title: string
+  subtitle?: string
+  icon: ReactNode
+  children: ReactNode
+  defaultOpen?: boolean
 }
 
-// AccordionItem Component
-export const AccordionItem = ({
+/**
+ * Collapsible section. Height animates with the grid 0fr -> 1fr technique,
+ * so there is no measuring in JS and no jump when the content changes.
+ */
+export const Accordion = ({
   title,
+  subtitle,
+  icon,
   children,
-  iconSrc: IconSrc,
-  isOpen,
-  onToggle,
-  animateHeight = true
-}: AccordionItemProps) => {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState<number | undefined>(0)
-
-  useEffect(() => {
-    if (contentRef.current) {
-      setHeight(isOpen ? contentRef.current.scrollHeight : 0)
-    }
-  }, [isOpen])
+  defaultOpen = false
+}: AccordionProps) => {
+  const [open, setOpen] = useState(defaultOpen)
+  const contentId = useId()
 
   return (
-    <div className="border-b border-gray-700 last:border-b-0">
+    <div data-open={open} className="group/acc">
       <button
-        className="group flex w-full gap-2 py-3 pl-4 transition-all duration-300 hover:border-l-4 hover:border-purple-700 hover:bg-gray-600 "
-        onClick={onToggle}
-        aria-expanded={isOpen}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={contentId}
+        className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition duration-200 ease-out hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <div className="mx-auto size-8 overflow-hidden rounded-full backdrop-blur-md">
-          {IconSrc && typeof IconSrc === 'string' ? (
-            <img
-              src={IconSrc}
-              className=" size-full object-cover grayscale group-hover:grayscale-0"
-            />
-          ) : (
-            <IconSrc />
+        <IconTile icon={icon} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-zinc-100">
+            {title}
+          </span>
+          {subtitle && (
+            <span className="block truncate text-xs text-zinc-500">
+              {subtitle}
+            </span>
           )}
-        </div>
-        <div className="flex w-full items-center justify-between">
-          <span>{title}</span>
-          {!isOpen ? <UpArrow /> : <DownArrow />}
-        </div>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-zinc-500 transition-transform duration-300 ease-out group-hover:text-zinc-300 group-data-[open=true]/acc:rotate-180" />
       </button>
       <div
-        style={{ height: animateHeight ? height : isOpen ? 'auto' : 0 }}
-        className="overflow-hidden transition-all duration-300 ease-in-out"
+        id={contentId}
+        role="region"
+        className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-data-[open=true]/acc:grid-rows-[1fr]"
       >
-        <div
-          ref={contentRef}
-          className="border-l-2 border-purple-700/80 p-4 text-gray-300"
-        >
-          {children}
+        <div className="min-h-0 overflow-hidden">
+          <div className="invisible -translate-y-1 pb-2 pt-1 opacity-0 transition-[opacity,transform,visibility] duration-300 ease-out group-data-[open=true]/acc:visible group-data-[open=true]/acc:translate-y-0 group-data-[open=true]/acc:opacity-100 group-data-[open=true]/acc:delay-100">
+            {children}
+          </div>
         </div>
       </div>
     </div>
-  )
-}
-
-// Main Accordion Component
-export const Accordion = ({ items }: AccordionProps) => {
-  const [openItemId, setOpenItemId] = useState<string | null>(null)
-
-  const handleToggle = (itemId: string) => {
-    setOpenItemId((prevId) => (prevId === itemId ? null : itemId))
-  }
-
-  return (
-    <div className="w-full overflow-hidden shadow-lg">
-      {items.map((item) => (
-        <AccordionItem
-          key={item.id}
-          iconSrc={item.iconSrc}
-          title={item.title}
-          isOpen={openItemId === item.id}
-          onToggle={() => handleToggle(item.id)}
-        >
-          {item.content}
-        </AccordionItem>
-      ))}
-    </div>
-  )
-}
-
-export const DownArrow = () => {
-  return (
-    <svg
-      className={`mr-4 size-6 rotate-180 transition-transform duration-300`}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M19 9l-7 7-7-7"
-      />
-    </svg>
-  )
-}
-
-export const UpArrow = () => {
-  return (
-    <svg
-      className={`mr-4 size-6 rotate-0 transition-transform duration-300`}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M19 9l-7 7-7-7"
-      />
-    </svg>
   )
 }
